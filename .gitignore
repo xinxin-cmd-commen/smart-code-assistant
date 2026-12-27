@@ -1,0 +1,34 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+env/
+.ipynb_checkpoints/
+
+# ===== 环境变量 / 密钥（只保留 .env.example）=====
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ===== 前端 Node =====
+node_modules/
+dist/
+*.log
+npm-debug.log*
+
+# ===== 本地数据 / 索引 / 数据库（二进制与运行时产物不入库）=====
+*.db
+*.sqlite
+*.sqlite3
+*.faiss
+*.index
+backend/data/custom/
+backend/data/**/index/
+
+# ===== IDE / 系统 =====
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
