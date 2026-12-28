@@ -7,7 +7,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import execute, intent, memory, rag, sessions
+from app.api import chat, execute, intent, memory, rag, sessions
 from app.config import get_settings
 from app.memory.db import init_db
 from app.rag.ingester import init_builtin_seed
@@ -33,6 +33,7 @@ app.include_router(memory.router)
 app.include_router(intent.router)
 app.include_router(rag.router)
 app.include_router(execute.router)
+app.include_router(chat.router)
 
 
 @app.on_event("startup")
