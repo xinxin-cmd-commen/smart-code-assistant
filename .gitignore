@@ -24,7 +24,10 @@ npm-debug.log*
 *.sqlite3
 *.faiss
 *.index
-backend/data/custom/
+backend/data/**/meta.json
+backend/data/uploads/
+backend/data/custom/*
+!backend/data/custom/.gitkeep
 backend/data/**/index/
 
 # ===== IDE / 系统 =====

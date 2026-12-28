@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     recent_turns: int = 6
     memory_topk: int = 5
     rag_topk: int = 5
+    embedding_model: str = "BAAI/bge-small-zh-v1.5"
 
     # ===== 跨域（前端 Vite 默认端口）=====
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"

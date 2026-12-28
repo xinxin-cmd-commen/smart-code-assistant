@@ -7,9 +7,10 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import intent, memory, sessions
+from app.api import intent, memory, rag, sessions
 from app.config import get_settings
 from app.memory.db import init_db
+from app.rag.ingester import init_builtin_seed
 
 settings = get_settings()
 
@@ -30,11 +31,13 @@ app.add_middleware(
 app.include_router(sessions.router)
 app.include_router(memory.router)
 app.include_router(intent.router)
+app.include_router(rag.router)
 
 
 @app.on_event("startup")
 def startup() -> None:
     init_db()
+    init_builtin_seed()
 
 
 @app.get("/health", summary="健康检查")
