@@ -17,6 +17,10 @@ def create_session(title: str = "新会话") -> dict:
     return session_repo.create_session(title)
 
 
+def get_session(session_id: str) -> Optional[dict]:
+    return session_repo.get_session(session_id)
+
+
 def list_sessions() -> list[dict]:
     return session_repo.list_sessions()
 
