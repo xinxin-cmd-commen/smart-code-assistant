@@ -1,8 +1,12 @@
 """记忆与会话业务编排：短期历史 + 长期记忆读写，供对话链路调用。"""
 
+import json
+import re
 from typing import Optional
 
 from app.config import get_settings
+from app.llm.provider import get_provider
+from app.llm.prompts import build_extract_messages
 from app.memory import memory_repo, session_repo
 
 settings = get_settings()
@@ -59,9 +63,35 @@ def get_long_term_context(keyword: Optional[str] = None) -> list[dict]:
     return items[: settings.memory_topk]
 
 
-def extract_and_save_memories(messages: list[dict]) -> list[dict]:
-    """对话后由大模型抽取偏好/事实归档。
+def _parse_extract(raw: str) -> list[dict]:
+    """解析模型输出的抽取 JSON，剥离代码块包裹；失败返回空列表。"""
+    text = raw.strip()
+    text = re.sub(r"^```(json)?", "", text).strip()
+    text = re.sub(r"```$", "", text).strip()
+    try:
+        data = json.loads(text)
+    except Exception:
+        return []
+    return data if isinstance(data, list) else []
 
-    抽取逻辑在 DeepSeek Provider 就绪后接入（步骤 4）；当前为占位接口。
-    """
-    raise NotImplementedError("长期记忆抽取待步骤 4 接入大模型后实现")
+
+def extract_and_save_memories(messages: list[dict]) -> list[dict]:
+    """对话后由大模型抽取偏好 / 事实归档；抽取失败不阻断主对话。"""
+    if not messages:
+        return []
+    try:
+        provider = get_provider()
+        raw = provider.chat(build_extract_messages(messages), temperature=0.0)
+    except Exception:
+        return []
+
+    saved: list[dict] = []
+    for item in _parse_extract(raw):
+        mtype = item.get("type")
+        content = (item.get("content") or "").strip()
+        if mtype not in ("preference", "fact") or not content:
+            continue
+        saved.append(
+            memory_repo.add_memory(mtype, content, item.get("tags", ""), "对话抽取")
+        )
+    return saved
