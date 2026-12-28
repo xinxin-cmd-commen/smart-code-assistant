@@ -7,7 +7,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import memory, sessions
+from app.api import intent, memory, sessions
 from app.config import get_settings
 from app.memory.db import init_db
 
@@ -29,6 +29,7 @@ app.add_middleware(
 
 app.include_router(sessions.router)
 app.include_router(memory.router)
+app.include_router(intent.router)
 
 
 @app.on_event("startup")
