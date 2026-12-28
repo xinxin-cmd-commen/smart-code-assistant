@@ -10,7 +10,16 @@ VALID_TYPES = ("preference", "fact")
 def add_memory(memory_type: str, content: str, tags: str = "", source: str = "") -> dict:
     if memory_type not in VALID_TYPES:
         raise ValueError(f"非法记忆类型: {memory_type}")
+    content = content.strip()
     with session_scope() as conn:
+        # 同类型且内容完全一致的记忆视为重复，直接返回已有记录，避免上下文被重复污染
+        existing = conn.execute(
+            "SELECT id, type, content, tags, source, created_at FROM long_term_memory "
+            "WHERE type = ? AND content = ?",
+            (memory_type, content),
+        ).fetchone()
+        if existing is not None:
+            return dict(existing)
         cur = conn.execute(
             "INSERT INTO long_term_memory (type, content, tags, source) VALUES (?, ?, ?, ?)",
             (memory_type, content, tags, source),
