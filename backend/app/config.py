@@ -33,10 +33,16 @@ class Settings(BaseSettings):
     intent_model: str = "qwen2.5:1.5b"
 
     # ===== 沙箱执行 =====
+    conda_root: str = r"F:\LangChain\Miniconda3"
     sandbox_env: str = "code_assistant_sandbox"
     sandbox_timeout: int = 10
     sandbox_max_output: int = 4000
     sandbox_work_dir: str = str(DATA_DIR / "sandbox_workspace")
+
+    @property
+    def sandbox_python(self) -> str:
+        """沙箱环境 Python 解释器绝对路径。"""
+        return str(Path(self.conda_root) / "envs" / self.sandbox_env / "python.exe")
 
     # ===== 记忆 / 检索 =====
     recent_turns: int = 6
