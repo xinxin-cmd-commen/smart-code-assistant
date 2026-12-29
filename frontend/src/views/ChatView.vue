@@ -11,7 +11,12 @@
       />
     </aside>
     <section class="main">
-      <MessageList :messages="messages" :pending="streaming" />
+      <MessageList
+        ref="msgListRef"
+        :messages="messages"
+        :pending="streaming"
+        @run-code="onRunCode"
+      />
       <ChatInput :disabled="!activeId || streaming" @send="onSend" />
     </section>
   </div>
@@ -30,12 +35,14 @@ import {
   deleteSession,
   getSession,
   streamChat,
+  executeCode,
 } from "../api/chat.js";
 
 const sessions = ref([]);
 const activeId = ref("");
 const messages = ref([]);
 const streaming = ref(false);
+const msgListRef = ref(null);
 
 async function loadSessions() {
   sessions.value = (await listSessions()).sessions || [];
@@ -93,6 +100,25 @@ async function onSend(text) {
     assistant.content = assistant.content || "（回复失败）";
   } finally {
     streaming.value = false;
+  }
+}
+
+function formatResult(r) {
+  const lines = [`执行结果（${r.language || "python"}，退出码 ${r.exit_code ?? "-"}）：`];
+  if (r.stdout) lines.push(r.stdout.trimEnd());
+  if (r.stderr) lines.push("标准错误：" + r.stderr.trimEnd());
+  if (r.status === "error") lines.push("状态：" + (r.message || "执行失败"));
+  return lines.join("\n");
+}
+
+async function onRunCode({ language, code }) {
+  try {
+    const r = await executeCode(code, language);
+    messages.value.push({ role: "assistant", content: formatResult(r), isResult: true });
+  } catch (e) {
+    messages.value.push({ role: "assistant", content: "执行失败：" + e.message, isResult: true });
+  } finally {
+    msgListRef.value?.finishRun();
   }
 }
 

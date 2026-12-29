@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     sandbox_timeout: int = 10
     sandbox_max_output: int = 4000
     sandbox_work_dir: str = str(DATA_DIR / "sandbox_workspace")
+    # Node / Shell 解释器（按 PATH 解析；Shell 在 Windows 上走 PowerShell）
+    node_exe: str = "node"
+    shell_exe: str = "pwsh"
 
     @property
     def sandbox_python(self) -> str:
@@ -49,6 +52,11 @@ class Settings(BaseSettings):
     memory_topk: int = 5
     rag_topk: int = 5
     embedding_model: str = "BAAI/bge-small-zh-v1.5"
+
+    # ===== 上下文长度预算（字符近似 token，超出按优先级裁剪）=====
+    history_char_budget: int = 3600
+    memory_char_budget: int = 900
+    rag_char_budget: int = 1500
 
     # ===== 跨域（前端 Vite 默认端口）=====
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"

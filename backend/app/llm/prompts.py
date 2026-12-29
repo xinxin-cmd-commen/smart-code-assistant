@@ -2,6 +2,10 @@
 
 from typing import Optional
 
+from app.config import get_settings
+
+settings = get_settings()
+
 SYSTEM_ROLE = (
     "你是一个严谨、专业的资深编程助手。回答要求：\n"
     "- 优先结合下方提供的长期记忆与检索上下文作答；上下文不足时依据自身知识回答，不要编造未提供的事实。\n"
@@ -84,15 +88,57 @@ def build_extract_messages(history: list[dict]) -> list[dict]:
     ]
 
 
+def _estimate_tokens(text: str) -> int:
+    """保守估算 token 数：中文/全角按 1 字≈1 token，ASCII 按 4 字符≈1 token。"""
+    if not text:
+        return 0
+    ascii_len = sum(1 for ch in text if ord(ch) < 128)
+    cjk_len = len(text) - ascii_len
+    return cjk_len + (ascii_len + 3) // 4
+
+
+def _trim_by_budget(items: list, content_key: str, budget: int) -> list[dict]:
+    """按字符/token 预算逐条保留，超出则丢弃靠后的条目（列表顺序即相关度优先级）。"""
+    kept: list[dict] = []
+    used = 0
+    for item in items or []:
+        content = item.get(content_key, "") if isinstance(item, dict) else (item or "")
+        cost = _estimate_tokens(content)
+        if kept and used + cost > budget:
+            break
+        kept.append(item)
+        used += cost
+    return kept
+
+
+def _trim_history(history: list[dict], budget: int) -> list[dict]:
+    """历史保留最近轮次；超预算时从最旧的消息开始丢弃。"""
+    cleaned = _sanitize_history(history)
+    kept: list[dict] = []
+    used = 0
+    for msg in reversed(cleaned):
+        cost = _estimate_tokens(msg.get("content", ""))
+        if kept and used + cost > budget:
+            break
+        kept.append(msg)
+        used += cost
+    kept.reverse()
+    return kept
+
+
 def build_messages(
     history: list[dict],
     user_query: str,
     long_term_context: Optional[list[dict]] = None,
     retrieved_context: Optional[list[dict]] = None,
 ) -> list[dict]:
-    """组装完整请求消息：system + 历史 + 当前问题。"""
-    system_prompt = build_system_prompt(long_term_context, retrieved_context)
+    """组装完整请求消息：system + 历史 + 当前问题；上下文按预算裁剪。"""
+    memory_items = _trim_by_budget(long_term_context, "content", settings.memory_char_budget)
+    retrieved_items = _trim_by_budget(retrieved_context, "content", settings.rag_char_budget)
+    trimmed_history = _trim_history(history, settings.history_char_budget)
+
+    system_prompt = build_system_prompt(memory_items, retrieved_items)
     messages: list[dict] = [{"role": "system", "content": system_prompt}]
-    messages.extend(_sanitize_history(history))
+    messages.extend(trimmed_history)
     messages.append({"role": "user", "content": user_query})
     return messages

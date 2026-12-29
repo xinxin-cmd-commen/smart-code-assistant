@@ -5,9 +5,9 @@
 ## 能力清单
 
 - **意图路由**：本地 Ollama 小模型分类（问答 / 改代码 / 执行命令 / 解释文档 / 闲聊），关键词规则兜底。
-- **分层记忆**：SQLite 存储会话历史与长期记忆；组装上下文时注入近期历史与相关长期记忆，结束对话后自动抽取长期记忆。
+- **分层记忆**：SQLite 存储会话历史与长期记忆；组装上下文时注入近期历史与相关长期记忆，结束对话后自动抽取长期记忆；上下文按 token 预算裁剪历史轮次、记忆条数与检索切片。
 - **RAG 分库检索**：内置语言知识库（Python 种子）与自建文档库隔离；多格式解析器、父子切块、BGE 本地嵌入、FAISS 索引，统一检索合并去重、标签过滤、单篇删除。
-- **沙箱执行**：专用 conda 环境子进程运行用户代码，限制超时 / 工作目录 / 输出长度，结果并入上下文供大模型作答。
+- **沙箱执行**：子进程隔离运行代码，支持 Python / Node.js / PowerShell，限制超时 / 工作目录 / 输出长度，结果并入上下文供大模型作答；前端代码块可一键送沙箱运行并回显结果。
 - **流式对话**：后端 SSE 逐字返回（meta / delta / done 事件），前端气泡流式渲染。
 - **多会话管理**：新建、切换、重命名、删除会话；知识库支持路径 / 上传入库、单次解析、标签过滤、列表删除。
 
@@ -117,10 +117,11 @@ npm run build    # 生产构建，产物 dist/
 
 ## 沙箱执行环境
 
-- 专用 conda 环境 `code_assistant_sandbox`，后端直接调用其解释器 `F:\LangChain\Miniconda3\envs\code_assistant_sandbox\python.exe`（不经 `conda run`，避免 stdout 缓冲）。
+- Python 代码在专用 conda 环境 `code_assistant_sandbox` 中运行，后端直接调用其解释器 `F:\LangChain\Miniconda3\envs\code_assistant_sandbox\python.exe`（不经 `conda run`，避免 stdout 缓冲）；Node.js 与 PowerShell 按 PATH 解析 `node` / `pwsh`。
+- 支持语言：Python（`python/py`）、Node.js（`node/js/javascript`）、Shell/PowerShell（`shell/bash/sh/ps1/powershell`，Windows 上统一交 PowerShell 执行）。
 - 执行限制：超时默认 10s、工作目录限定 `backend/data/sandbox_workspace`、标准输出截断默认 4000 字符。
-- 子进程以隔离模式启动，脚本头部在解释器内把 stdout/stderr 重配置为 UTF-8，避免 Windows GBK 中文乱码。
-- 沙箱内需要的第三方库，在该环境内单独补装，不影响后端环境。
+- Python 子进程以隔离模式启动，脚本头部在解释器内把 stdout/stderr 重配置为 UTF-8，避免 Windows GBK 中文乱码。
+- 沙箱内需要的第三方库，在对应解释器环境内单独补装，不影响后端环境。
 
 ## 主要接口
 
@@ -136,7 +137,7 @@ npm run build    # 生产构建，产物 dist/
 | POST | `/api/rag/parse/path` / `/api/rag/parse/upload` | 单次解析（不入库） |
 | GET | `/api/rag/search` | 统一检索测试 |
 | DELETE | `/api/rag/documents/{id}` | 单篇删除 |
-| POST | `/api/execute` | 直接在沙箱执行 Python 代码 |
+| POST | `/api/execute` | 沙箱执行代码（body：`code`、`language`，支持 Python/Node/PowerShell） |
 | GET | `/health` | 健康检查 |
 
 ## 版本管理
@@ -151,6 +152,6 @@ npm run build    # 生产构建，产物 dist/
 
 ## 已知限制
 
-- 消息气泡当前以纯文本保留换行展示，大模型回复中的 Markdown 标题 / 加粗 / 代码块暂未做语法高亮与独立排版。
+- 消息气泡按围栏代码块分段展示并附「运行」按钮，但 Markdown 标题 / 加粗 / 行内代码暂未做语法渲染与高亮。
 - 长期记忆按「类型 + 内容完全一致」精确去重，不做语义级重复判定。
-- 沙箱仅执行 Python 代码；其它语言的命令执行为预留能力。
+- 沙箱支持 Python / Node.js / PowerShell；其它语言（如 Java、Go）为预留能力。

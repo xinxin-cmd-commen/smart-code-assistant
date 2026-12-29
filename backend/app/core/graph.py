@@ -17,12 +17,16 @@ from app.sandbox.executor import get_executor
 
 settings = get_settings()
 
-_FENCE_RE = re.compile(r"```(?:\w+)?\n(.*?)```", re.DOTALL)
+_FENCE_RE = re.compile(r"```(\w*)\n(.*?)```", re.DOTALL)
 
 
-def _extract_code_blocks(text: str) -> list[str]:
-    """提取 Markdown 围栏代码块内的代码。"""
-    return [m.group(1).strip() for m in _FENCE_RE.finditer(text or "") if m.group(1).strip()]
+def _extract_code_blocks(text: str) -> list[tuple[str, str]]:
+    """提取 Markdown 围栏代码块，返回 [(语言标注, 代码), ...]。"""
+    return [
+        (m.group(1).lower(), m.group(2).strip())
+        for m in _FENCE_RE.finditer(text or "")
+        if m.group(2).strip()
+    ]
 
 
 def route_intent(state: ChatState) -> dict:
@@ -54,14 +58,15 @@ def maybe_execute(state: ChatState) -> dict:
     if not blocks:
         return {"execute_result": None}
 
-    result = get_executor().run(blocks[0])
+    language, code = blocks[0]
+    result = get_executor().run(code, language)
     context_entry = {
         "content": (
-            f"沙箱执行结果（状态：{result.status}，退出码：{result.exit_code}）：\n"
+            f"沙箱执行结果（语言：{result.language}，状态：{result.status}，退出码：{result.exit_code}）：\n"
             f"标准输出：{result.stdout or '(无)'}\n"
             f"标准错误：{result.stderr or '(无)'}".strip()
         ),
-        "metadata": {"source": "sandbox", "status": result.status},
+        "metadata": {"source": "sandbox", "status": result.status, "language": result.language},
     }
     retrieved = list(state.get("retrieved_context", [])) + [context_entry]
     return {"execute_result": result.to_dict(), "retrieved_context": retrieved}

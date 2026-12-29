@@ -2,6 +2,10 @@
 
 import { getJSON, postJSON, patchJSON, deleteJSON } from "./http";
 
+/** 沙箱执行代码（支持 python/node/powershell），返回执行结果。 */
+export const executeCode = (code, language = "python") =>
+  postJSON("/api/execute", { code, language });
+
 export const listSessions = () => getJSON("/api/sessions");
 export const createSession = (title) => postJSON("/api/sessions", { title });
 export const renameSession = (id, title) => patchJSON(`/api/sessions/${id}`, { title });
